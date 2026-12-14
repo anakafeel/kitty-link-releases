@@ -235,6 +235,7 @@ const sendCmd=(text,el)=>doSend(el,{method:"POST",body:text},QUIET_CMD);
 // ---- Note ----
 $("send-note").onclick=async()=>{
   const t=$("note").value.trim(); if(!t){say($("st-note"),"Write something first.");return}
+  if(new TextEncoder().encode(t).length>400){say($("st-note"),"Too long, emoji count extra. Nothing was sent.","bad");return}  // the board keeps 400 bytes
   const b=$("send-note"); b.disabled=true;
   if(await doSend($("st-note"),{method:"POST",body:t},"The board does not answer Notes. Look at her Garden.")) $("note").value="";
   b.disabled=false;
