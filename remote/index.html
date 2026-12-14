@@ -233,11 +233,30 @@ const QUIET_CMD="No answer yet. The board may be asleep or offline.";
 const sendCmd=(text,el)=>doSend(el,{method:"POST",body:text},QUIET_CMD);
 
 // ---- Note ----
+// Each Note says what Ottawa's sky was doing when it was planted. Same code ranges as the board (lib/kl_core/kl_sky.cpp).
+// No answer in 3 s means no line: the Note still goes.
+async function weatherLine(){
+  try{
+    const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=45.42&longitude=-75.70&current=weather_code,is_day",{signal:AbortSignal.timeout(3000)});
+    if(!r.ok) return "";
+    const {weather_code:c,is_day:day}=(await r.json()).current;
+    if(!Number.isInteger(c)) return "";
+    if(c<=1) return day?"planted under a clear Ottawa sky":"planted under the stars in Ottawa";
+    if((c>=71&&c<=77)||c===85||c===86) return "planted while it snowed in Ottawa";
+    return c>=51?"planted while it rained in Ottawa":"planted under a cloudy Ottawa sky";
+  }catch{return ""}
+}
+const bytes=s=>new TextEncoder().encode(s).length;
 $("send-note").onclick=async()=>{
   const t=$("note").value.trim(); if(!t){say($("st-note"),"Write something first.");return}
-  if(new TextEncoder().encode(t).length>400){say($("st-note"),"Too long, emoji count extra. Nothing was sent.","bad");return}  // the board keeps 400 bytes
-  const b=$("send-note"); b.disabled=true;
-  if(await doSend($("st-note"),{method:"POST",body:t},"The board does not answer Notes. Look at her Garden.")) $("note").value="";
+  if(bytes(t)>400){say($("st-note"),"Too long, emoji count extra. Nothing was sent.","bad");return}  // the board keeps 400 bytes
+  const b=$("send-note"); b.disabled=true; say($("st-note"),"Sending…");
+  let line=t.startsWith("#")?"":await weatherLine(), body=line?t+"\n\n"+line:t;
+  if(bytes(body)>400) line="",body=t;  // the line gives way, never the Note
+  if(await doSend($("st-note"),{method:"POST",body},"The board does not answer Notes. Look at her Garden.")){
+    $("note").value="";
+    if(line) say($("st-note"),"Sent 🌸 with “"+line+"”","ok");
+  }
   b.disabled=false;
 };
 
